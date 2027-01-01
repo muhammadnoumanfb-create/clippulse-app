@@ -6,6 +6,10 @@
 
 **ClipPulse** turns long videos (local uploads or YouTube, TikTok, Reels & web links) into scroll-stopping **9:16 / 4:5 / 1:1 viral shorts** using an **embedded `yt-dlp` + `aria2c` link engine**, **private in-app YouTube Login**, **your own encrypted Gemini API key**, on-device **Active Face Tracking**, **verbatim spoken captions in 12+ languages**, **GPU hardware transcoding**, and **AI Auto-Edit Director**.
 
+<p align="center">
+  <img src="screenshots/welcome_studio.png" width="280" alt="ClipPulse v2.1 Android App" />
+</p>
+
 ---
 
 ## Highlights (v2.1)
