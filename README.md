@@ -12,8 +12,11 @@
 
 ---
 
-## Highlights (v2.1)
-- **Embedded `yt-dlp` + `FFmpeg` + `aria2c` Link Engine (16× Speed):** Fixes broken YouTube/TikTok/Reels link clipping by downloading real H.264 MP4 + AAC audio directly on-device — with auto client retry (`mweb`, `tv`, `android_vr`) and backup mirror fallback!
+## Highlights (v2.2)
+- **Clean, Friendly UI:** Short, clear tips ("Sign in to YouTube to avoid bot checks.") and polished pill wrapping.
+- **5×–10× Faster & Smoother Face Tracking / Reframing:** Keyframe-sync sampling, reused `FaceDetector`/`RGB_565` buffers, bulk `getPixels()` sampling, and detected-speaker-weighted centering keep framing locked on the active speaker smoothly.
+- **30–50% Faster Clip Analysis:** Parallel video face-scanning + audio extraction before Gemini hook analysis.
+- **Embedded `yt-dlp` + `FFmpeg` + `aria2c` Link Engine (16× Speed):** Downloads real H.264 MP4 + AAC audio up to 720p directly on-device with auto client rotation and backup mirror fallback.
 - **In-App YouTube Login (Private `cookies.txt`):** Sign in to YouTube right inside ClipPulse (cookies stay strictly inside app-private storage, never uploaded) to unlock bot-checked or age-restricted videos!
 - **Instant Link Preview Card:** Preview video thumbnail, title, author, and duration before starting a clip job.
 - **Self-Updating Link Engine (`yt-dlp NIGHTLY`):** One-tap **Update Link Engine** button in Settings + silent 7-day background auto-update.

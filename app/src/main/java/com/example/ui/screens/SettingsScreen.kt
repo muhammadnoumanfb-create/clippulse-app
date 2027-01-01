@@ -599,7 +599,7 @@ fun SettingsScreen(
                     }
 
                     Text(
-                        text = "ClipPulse v${BuildConfig.VERSION_NAME} • Embedded yt-dlp + aria2c, YouTube Login cookies & Gemini multi-model fallback.",
+                        text = "ClipPulse v${BuildConfig.VERSION_NAME} • Sign in to YouTube to avoid bot checks.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -631,7 +631,7 @@ fun SettingsScreen(
                         onClick = {
                             if (isUpdatingEngine) return@OutlinedButton
                             isUpdatingEngine = true
-                            engineStatus = "Updating yt-dlp engine…"
+                            engineStatus = "Updating link engine…"
                             updateScope.launch {
                                 val res = ClipYtDlpEngine.updateEngine(context)
                                 isUpdatingEngine = false
@@ -653,11 +653,11 @@ fun SettingsScreen(
                         if (isUpdatingEngine) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
-                            Text("Updating Link Engine…")
+                            Text("Updating…")
                         } else {
                             Icon(Icons.Filled.Refresh, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Update Link Engine (yt-dlp)")
+                            Text("Update Link Engine")
                         }
                     }
                     Text(

@@ -269,8 +269,10 @@ data class FaceMotionTrack(
                 )
             }
 
-            val avgX = smoothed.map { it.centerX.toDouble() }.average().coerceIn(0.06, 0.94)
-            val avgY = smoothed.map { it.centerY.toDouble() }.average().coerceIn(0.12, 0.78)
+            val detectedOnly = smoothed.filter { it.detected }
+            val avgBasis = if (detectedOnly.isNotEmpty()) detectedOnly else smoothed
+            val avgX = avgBasis.map { it.centerX.toDouble() }.average().coerceIn(0.06, 0.94)
+            val avgY = avgBasis.map { it.centerY.toDouble() }.average().coerceIn(0.12, 0.78)
             val minX = smoothed.minOf { it.centerX }
             val maxX = smoothed.maxOf { it.centerX }
 
@@ -331,9 +333,20 @@ class FaceTrackingAnalyzer {
                 coroutineContext.ensureActive()
                 val fraction = (i + 0.5) / safeCount.toDouble()
                 val timeUs = (durationMs * fraction).toLong() * 1000L
-                val frame = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                val frame = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
+                    retriever.getScaledFrameAtTime(
+                        timeUs,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                        440,
+                        440,
+                    )
+                } else {
+                    retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                }
                 if (frame != null) {
-                    frames.add(scaleForAnalysis(frame, 440))
+                    val scaled = scaleForAnalysis(frame, 440)
+                    if (scaled !== frame) frame.recycle()
+                    frames.add(scaled)
                 }
                 onSampleProgress(i + 1, safeCount)
             }
@@ -405,70 +418,89 @@ class FaceTrackingAnalyzer {
                 var prevGrid: FloatArray? = null
                 var prevTrackedX: Float? = null
                 var prevTrackedY: Float? = null
+                var reusableRgb: Bitmap? = null
+                var reusableCanvas: Canvas? = null
+                var reusableDetector: FaceDetector? = null
+                var reusableW = 0
+                var reusableH = 0
 
-                for (i in 0 until safeSamples) {
-                    coroutineContext.ensureActive()
-                    if (System.currentTimeMillis() - startWallMs > 9_500L) break
+                try {
+                    for (i in 0 until safeSamples) {
+                        coroutineContext.ensureActive()
+                        if (System.currentTimeMillis() - startWallMs > 9_000L) break
 
-                    val frac = if (safeSamples == 1) 0.5f else i.toFloat() / (safeSamples - 1).toFloat()
-                    val timeMs = (fileDurationMs * frac).toLong().coerceIn(0L, (fileDurationMs - 80L).coerceAtLeast(0L))
+                        val frac = if (safeSamples == 1) 0.5f else i.toFloat() / (safeSamples - 1).toFloat()
+                        val timeMs = (fileDurationMs * frac).toLong().coerceIn(0L, (fileDurationMs - 80L).coerceAtLeast(0L))
 
-                    val frame = runCatching {
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
-                            retriever.getScaledFrameAtTime(
-                                timeMs * 1000L,
-                                MediaMetadataRetriever.OPTION_CLOSEST,
-                                280,
-                                280,
-                            ) ?: retriever.getScaledFrameAtTime(
-                                timeMs * 1000L,
-                                MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                                280,
-                                280,
+                        // OPTION_CLOSEST_SYNC is 5-10x faster on mobile decoders so we get a dense, smooth track
+                        val frame = runCatching {
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
+                                retriever.getScaledFrameAtTime(
+                                    timeMs * 1000L,
+                                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                                    280,
+                                    280,
+                                )
+                            } else {
+                                retriever.getFrameAtTime(timeMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                            }
+                        }.getOrNull()
+
+                        if (frame != null) {
+                            val scaled = scaleForAnalysis(frame, 280)
+                            val curGrid = computeLumaGrid(scaled)
+                            val sceneDiff = prevGrid?.let { computeGridDiff(it, curGrid) } ?: 0f
+                            val isSceneCut = i > 0 && sceneDiff >= 0.22f
+
+                            val evenW = (scaled.width and 1.inv()).coerceAtLeast(2)
+                            val evenH = scaled.height.coerceAtLeast(2)
+                            if (reusableRgb == null || reusableW != evenW || reusableH != evenH) {
+                                reusableRgb?.recycle()
+                                reusableRgb = Bitmap.createBitmap(evenW, evenH, Bitmap.Config.RGB_565)
+                                reusableCanvas = Canvas(reusableRgb!!)
+                                reusableDetector = FaceDetector(evenW, evenH, 5)
+                                reusableW = evenW
+                                reusableH = evenH
+                            }
+
+                            val detection = detectActiveSpeakerInBitmap(
+                                src = scaled,
+                                prevGrid = if (isSceneCut) null else prevGrid,
+                                curGrid = curGrid,
+                                prevTrackedX = if (isSceneCut) null else prevTrackedX,
+                                prevTrackedY = if (isSceneCut) null else prevTrackedY,
+                                sharedRgb = reusableRgb,
+                                sharedCanvas = reusableCanvas,
+                                sharedDetector = reusableDetector,
                             )
-                        } else {
-                            retriever.getFrameAtTime(timeMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                        }
-                    }.getOrNull()
 
-                    if (frame != null) {
-                        val scaled = scaleForAnalysis(frame, 280)
-                        val curGrid = computeLumaGrid(scaled)
-                        val sceneDiff = prevGrid?.let { computeGridDiff(it, curGrid) } ?: 0f
-                        val isSceneCut = i > 0 && sceneDiff >= 0.22f
+                            prevGrid = curGrid
+                            if (scaled !== frame) scaled.recycle()
+                            frame.recycle()
 
-                        val detection = detectActiveSpeakerInBitmap(
-                            src = scaled,
-                            prevGrid = if (isSceneCut) null else prevGrid,
-                            curGrid = curGrid,
-                            prevTrackedX = if (isSceneCut) null else prevTrackedX,
-                            prevTrackedY = if (isSceneCut) null else prevTrackedY,
-                        )
+                            if (detection.facesFound > maxFacesInAnyFrame) {
+                                maxFacesInAnyFrame = detection.facesFound
+                            }
+                            if (detection.facesFound > 0 || detection.saliencyTracked) {
+                                prevTrackedX = detection.centerX
+                                prevTrackedY = detection.centerY
+                            }
 
-                        prevGrid = curGrid
-                        if (scaled !== frame) scaled.recycle()
-                        frame.recycle()
-
-                        if (detection.facesFound > maxFacesInAnyFrame) {
-                            maxFacesInAnyFrame = detection.facesFound
-                        }
-                        if (detection.facesFound > 0 || detection.saliencyTracked) {
-                            prevTrackedX = detection.centerX
-                            prevTrackedY = detection.centerY
-                        }
-
-                        rawPoints.add(
-                            FaceMotionPoint(
-                                timeOffsetSec = timeMs / 1000f,
-                                centerX = detection.centerX,
-                                centerY = detection.centerY,
-                                faceScale = detection.faceScale,
-                                detected = detection.facesFound > 0 || detection.saliencyTracked,
-                                isSceneCut = isSceneCut,
+                            rawPoints.add(
+                                FaceMotionPoint(
+                                    timeOffsetSec = timeMs / 1000f,
+                                    centerX = detection.centerX,
+                                    centerY = detection.centerY,
+                                    faceScale = detection.faceScale,
+                                    detected = detection.facesFound > 0 || detection.saliencyTracked,
+                                    isSceneCut = isSceneCut,
+                                )
                             )
-                        )
+                        }
+                        onSampleProgress(i + 1, safeSamples)
                     }
-                    onSampleProgress(i + 1, safeSamples)
+                } finally {
+                    reusableRgb?.recycle()
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -508,16 +540,20 @@ class FaceTrackingAnalyzer {
         curGrid: FloatArray?,
         prevTrackedX: Float?,
         prevTrackedY: Float?,
+        sharedRgb: Bitmap? = null,
+        sharedCanvas: Canvas? = null,
+        sharedDetector: FaceDetector? = null,
     ): SingleFrameFace {
         val evenW = (src.width and 1.inv()).coerceAtLeast(2)
         val evenH = src.height.coerceAtLeast(2)
-        val rgb565 = Bitmap.createBitmap(evenW, evenH, Bitmap.Config.RGB_565)
-        val canvas = Canvas(rgb565)
+        val ownsRgb = sharedRgb == null || sharedCanvas == null || sharedDetector == null
+        val rgb565 = if (ownsRgb) Bitmap.createBitmap(evenW, evenH, Bitmap.Config.RGB_565) else sharedRgb!!
+        val canvas = if (ownsRgb) Canvas(rgb565) else sharedCanvas!!
         canvas.drawBitmap(src, 0f, 0f, null)
 
         val maxFaces = 5
         val faces = arrayOfNulls<FaceDetector.Face>(maxFaces)
-        val detector = FaceDetector(evenW, evenH, maxFaces)
+        val detector = if (ownsRgb) FaceDetector(evenW, evenH, maxFaces) else sharedDetector!!
         val count = detector.findFaces(rgb565, faces)
 
         // Score every candidate face by:
@@ -589,7 +625,7 @@ class FaceTrackingAnalyzer {
                 )
         }
 
-        rgb565.recycle()
+        if (ownsRgb) rgb565.recycle()
         return result
     }
 
@@ -597,11 +633,14 @@ class FaceTrackingAnalyzer {
         val grid = FloatArray(GRID_W * GRID_H)
         val w = bmp.width.coerceAtLeast(1)
         val h = bmp.height.coerceAtLeast(1)
+        val pixels = IntArray(w * h)
+        bmp.getPixels(pixels, 0, w, 0, 0, w, h)
         for (gy in 0 until GRID_H) {
             val py = ((gy + 0.5f) / GRID_H * h).toInt().coerceIn(0, h - 1)
+            val rowOff = py * w
             for (gx in 0 until GRID_W) {
                 val px = ((gx + 0.5f) / GRID_W * w).toInt().coerceIn(0, w - 1)
-                val c = bmp.getPixel(px, py)
+                val c = pixels[rowOff + px]
                 val r = (c shr 16) and 0xFF
                 val g = (c shr 8) and 0xFF
                 val b = c and 0xFF
@@ -662,13 +701,17 @@ class FaceTrackingAnalyzer {
         var skinHits = 0
         var totalSamples = 0
 
+        val pixels = IntArray(w * h)
+        bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+
         var y = stepY
         while (y < maxY) {
             val gy = ((y.toFloat() / h.toFloat()) * GRID_H).toInt().coerceIn(0, GRID_H - 1)
+            val rowOff = y * w
             var x = stepX
             while (x < w - stepX) {
                 totalSamples++
-                val px = bmp.getPixel(x, y)
+                val px = pixels[rowOff + x]
                 val r = (px shr 16) and 0xFF
                 val g = (px shr 8) and 0xFF
                 val b = px and 0xFF

@@ -604,11 +604,11 @@ fun CreateStudioScreen(
                                 ytConnected = ClipYtDlpEngine.hasCookies(context)
                             }
 
-                            Row(
+                            FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                listOf("YouTube", "TikTok", "Instagram", "Vimeo / Any URL").forEach { name ->
+                                listOf("YouTube", "TikTok", "Instagram", "Vimeo / Web").forEach { name ->
                                     val highlighted = detectedPlatform != null &&
                                         name.startsWith(detectedPlatform.label, ignoreCase = true)
                                     Surface(
@@ -622,6 +622,7 @@ fun CreateStudioScreen(
                                             style = MaterialTheme.typography.labelSmall,
                                             color = if (highlighted) CoralPulse
                                             else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                         )
                                     }
@@ -745,7 +746,7 @@ fun CreateStudioScreen(
                             }
 
                             Text(
-                                text = "Powered by embedded yt-dlp + aria2c (16× speed). Sign in to YouTube if a link hits a bot check or age gate.",
+                                text = "Sign in to YouTube to avoid bot checks.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = ElectricCyan.copy(alpha = 0.9f)
                             )

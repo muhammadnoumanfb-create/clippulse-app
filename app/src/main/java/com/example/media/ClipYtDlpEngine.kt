@@ -78,7 +78,7 @@ object ClipYtDlpEngine {
 
     fun getLastUpdateStatus(context: Context): String {
         val sp = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return sp.getString(KEY_LAST_UPDATE_STATUS, "Built-in yt-dlp ready") ?: "Built-in yt-dlp ready"
+        return sp.getString(KEY_LAST_UPDATE_STATUS, "Link engine ready") ?: "Link engine ready"
     }
 
     fun tempDir(context: Context): File =
@@ -123,7 +123,7 @@ object ClipYtDlpEngine {
             val appCtx = context.applicationContext
             ensureInitialized(appCtx)
             val statusMsg = when (YoutubeDL.getInstance().updateYoutubeDL(appCtx, YoutubeDL.UpdateChannel.NIGHTLY)) {
-                YoutubeDL.UpdateStatus.DONE -> "Updated to latest yt-dlp"
+                YoutubeDL.UpdateStatus.DONE -> "Link engine up to date"
                 YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE -> "Already up to date"
                 null -> "Update check finished"
             }
@@ -400,9 +400,9 @@ object ClipYtDlpEngine {
         val lower = raw.lowercase()
         return when {
             lower.contains("not a bot") || lower.contains("sign in to confirm") ->
-                "YouTube asked for login verification on this network. Tap 'Sign in to YouTube' to save local login cookies, or tap 'Update Link Engine'."
+                "YouTube asked for verification. Sign in to YouTube to avoid bot checks."
             lower.contains("sabr") ->
-                "YouTube returned SABR-only streams. Tap 'Sign in to YouTube' or 'Update Link Engine' and retry."
+                "Stream blocked by YouTube. Sign in to YouTube or tap Update Link Engine."
             lower.contains("private video") ->
                 "This video is private. Sign in to YouTube with an account that can view it."
             raw.isBlank() -> "Link download failed."
