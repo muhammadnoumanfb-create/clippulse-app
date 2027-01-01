@@ -1,0 +1,106 @@
+<resources>
+    <string name="app_name">ClipPulse</string>
+
+    <!-- Auth Screen -->
+    <string name="auth_headline">Turn long videos into viral shorts.</string>
+    <string name="auth_subheadline">Upload any video or paste a YouTube, TikTok, or web link. AI cuts the best moments with active face tracking and dynamic captions.</string>
+    <string name="auth_sign_in_google">Continue with Google</string>
+    <string name="auth_signing_in">Signing you in…</string>
+    <string name="auth_feature_ai">AI Auto-Clipping</string>
+    <string name="auth_feature_face">Face Tracking</string>
+    <string name="auth_feature_captions">Auto Captions</string>
+    <string name="auth_feature_export">TikTok &amp; Reels Export</string>
+
+    <!-- Navigation -->
+    <string name="nav_studio">Studio</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Create Studio -->
+    <string name="studio_title">Clip Studio</string>
+    <string name="studio_subtitle">Upload a video or paste a link to auto-generate vertical clips</string>
+    <string name="studio_tab_upload">Upload Video</string>
+    <string name="studio_tab_link">Paste Link</string>
+    <string name="studio_pick_video">Choose Video from Device</string>
+    <string name="studio_change_video">Change Video</string>
+    <string name="studio_url_label">Video URL (YouTube, TikTok, Reels, Web)</string>
+    <string name="studio_url_placeholder">https://youtube.com/watch?v=...</string>
+    <string name="studio_paste_clipboard">Paste</string>
+    <string name="studio_options_header">Clipping Controls</string>
+    <string name="studio_captions_title">Exact Spoken Captions</string>
+    <string name="studio_captions_desc">Verbatim word-synced captions in 12+ languages &amp; viral hooks</string>
+    <string name="studio_face_tracking_title">Active Face Tracking</string>
+    <string name="studio_face_tracking_desc">Tracks speaker faces &amp; movement across frames, auto-cropping to 9:16, 4:5, or 1:1</string>
+    <string name="studio_caption_style_label">Caption Style</string>
+    <string name="studio_caption_language_label">Caption Language</string>
+    <string name="studio_aspect_ratio_label">Format</string>
+    <string name="studio_duration_label">Clip Duration</string>
+    <string name="studio_clip_count_label">Clips to Generate</string>
+    <string name="studio_generate_cta">Generate Hook Clips</string>
+    <string name="studio_generating">Analyzing Hooks &amp; Speech…</string>
+    <string name="studio_notif_banner_title">Get notified when clips finish</string>
+    <string name="studio_notif_banner_desc">Allow alerts so you never miss a ready clip</string>
+    <string name="studio_notif_allow">Allow</string>
+
+    <!-- History Screen -->
+    <string name="history_title">Clip History</string>
+    <string name="history_search_placeholder">Search clips, sources, or hashtags…</string>
+    <string name="history_empty_title">No clips generated yet</string>
+    <string name="history_empty_desc">Upload a video or drop a YouTube or TikTok link in Clip Studio to build your short-form library.</string>
+    <string name="history_create_first">Create Your First Clip</string>
+    <string name="history_delete_title">Delete clip?</string>
+    <string name="history_delete_message">This removes the clip from your cloud history and deletes any local rendered file.</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save Changes</string>
+
+    <!-- Clip Preview & Export -->
+    <string name="preview_export_tiktok">TikTok</string>
+    <string name="preview_export_reels">Reels</string>
+    <string name="preview_download">Download</string>
+    <string name="preview_share">Share</string>
+    <string name="preview_edit_captions">Edit Captions &amp; Framing</string>
+    <string name="preview_face_locked">Face Locked</string>
+    <string name="preview_captions_on">Captions On</string>
+    <string name="preview_captions_off">Captions Off</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Studio Settings</string>
+    <string name="settings_notifications_title">Clip Ready Notifications</string>
+    <string name="settings_notifications_desc">Push local alert as soon as your clips finish processing</string>
+    <string name="settings_test_notification">Send Test Alert</string>
+    <string name="settings_support_title">Support</string>
+    <string name="settings_support_email">noumanfr@outlook.com</string>
+    <string name="settings_support_subject">ClipPulse Support</string>
+    <string name="cd_copy_support_email">Copy support email</string>
+    <string name="settings_sign_out">Sign Out</string>
+
+    <!-- Notifications -->
+    <string name="notification_channel_name">Clip Generation Alerts</string>
+    <string name="notification_channel_desc">Notifies you when your short clips finish or if an error occurs.</string>
+    <string name="notification_progress_channel_name">Live Clip Generation Progress</string>
+    <string name="notification_progress_channel_desc">Always-on progress bar showing exact percentage while clips are generating in the background.</string>
+    <string name="studio_notif_open_settings">Open Settings</string>
+    <string name="settings_diagnostics_title">System Diagnostics</string>
+    <string name="settings_diagnostics_run">Re-check All</string>
+
+    <!-- API Key Setup -->
+    <string name="apikey_setup_title">Connect Your Gemini API Key</string>
+    <string name="apikey_update_title">Update Gemini API Key</string>
+    <string name="apikey_input_label">Your Gemini API Key</string>
+    <string name="apikey_verify_cta">Verify &amp; Continue</string>
+    <string name="apikey_verifying">Verifying Key…</string>
+    <string name="apikey_get_free_key">Get Free Key at Google AI Studio</string>
+    <string name="apikey_privacy_note">Your key is encrypted locally on this device using Android Keystore. It is sent directly to Google\'s Gemini API and never stored on our servers.</string>
+
+    <!-- Subtle Developer Credit -->
+    <string name="developer_credit">Developed by M Nouman</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_hero_banner">ClipPulse video editing studio illustration</string>
+    <string name="cd_empty_clips">Empty clip history illustration</string>
+    <string name="cd_favorite">Toggle favorite</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_play_pause">Play or pause clip preview</string>
+    <string name="cd_delete_clip">Delete clip</string>
+</resources>

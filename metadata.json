@@ -1,0 +1,6 @@
+{
+  "name": "ClipPulse",
+  "description": "AI video clipping studio that turns long videos and social links into vertical short clips with auto captions, face tracking, social export, notifications, and cloud history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

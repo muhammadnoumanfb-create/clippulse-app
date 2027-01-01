@@ -1,0 +1,196 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened primitive helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCaptionStyle(style) {
+      return style is string && style in [
+        'CAPCUT_BOUNCE', 'CAPCUT_GREEN_POP', 'CAPCUT_RED_HIGHLIGHT',
+        'CAPCUT_BLUE_BOX', 'CAPCUT_YELLOW_STROKE', 'CAPCUT_GLOW_WAVE',
+        'BOLD_POP', 'KARAOKE_HIGHLIGHT', 'HORMOZI_IMPACT',
+        'NEON_GLOW', 'GRADIENT_PILL', 'CLEAN_BOX', 'MINIMAL'
+      ];
+    }
+
+    function isValidCaptionLanguage(lang) {
+      return lang is string && lang in [
+        'AUTO', 'EN', 'ES', 'UR', 'HI', 'AR', 'FR', 'DE', 'PT', 'TR', 'JA', 'KO', 'ZH'
+      ];
+    }
+
+    function isValidSourceType(src) {
+      return src is string && src in ['UPLOAD', 'YOUTUBE', 'TIKTOK', 'INSTAGRAM', 'WEB'];
+    }
+
+    function isValidAspectRatio(ratio) {
+      return ratio is string && ratio in ['9:16', '1:1', '4:5'];
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.notificationsEnabled is bool &&
+             data.defaultCaptionsEnabled is bool &&
+             data.defaultFaceTrackingEnabled is bool &&
+             isValidCaptionStyle(data.defaultCaptionStyle) &&
+             (!('defaultCaptionLanguage' in data) || isValidCaptionLanguage(data.defaultCaptionLanguage)) &&
+             data.totalClipsGenerated is int && data.totalClipsGenerated >= 0 && data.totalClipsGenerated <= 1000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGeneratedClip(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             (!('openingHook' in data) || (data.openingHook is string && data.openingHook.size() <= 160)) &&
+             data.hookSummary is string && data.hookSummary.size() <= 300 &&
+             isValidSourceType(data.sourceType) &&
+             data.sourceLabel is string && data.sourceLabel.size() >= 1 && data.sourceLabel.size() <= 200 &&
+             (!('sourceUrl' in data) || data.sourceUrl == null || (data.sourceUrl is string && data.sourceUrl.size() <= 500)) &&
+             (!('localFilePath' in data) || data.localFilePath == null || (data.localFilePath is string && data.localFilePath.size() <= 500)) &&
+             (!('thumbnailUrl' in data) || data.thumbnailUrl == null || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 500)) &&
+             data.startTimeSec is int && data.startTimeSec >= 0 && data.startTimeSec <= 86400 &&
+             data.endTimeSec is int && data.endTimeSec >= 1 && data.endTimeSec <= 86400 &&
+             data.endTimeSec > data.startTimeSec &&
+             data.durationSec is int && data.durationSec >= 1 && data.durationSec <= 300 &&
+             isValidAspectRatio(data.aspectRatio) &&
+             data.viralScore is int && data.viralScore >= 0 && data.viralScore <= 100 &&
+             data.captionsEnabled is bool &&
+             isValidCaptionStyle(data.captionStyle) &&
+             (!('captionLanguage' in data) || isValidCaptionLanguage(data.captionLanguage)) &&
+             data.captionText is string && data.captionText.size() <= 2000 &&
+             data.faceTrackingEnabled is bool &&
+             data.faceCenterX is number && data.faceCenterX >= 0.0 && data.faceCenterX <= 1.0 &&
+             data.faceCenterY is number && data.faceCenterY >= 0.0 && data.faceCenterY <= 1.0 &&
+             data.faceDetectedCount is int && data.faceDetectedCount >= 0 && data.faceDetectedCount <= 20 &&
+             data.hashtags is list && data.hashtags.size() <= 10 && (data.hashtags.size() == 0 || (data.hashtags[0] is string && data.hashtags[0].size() <= 50)) &&
+             data.exportedCount is int && data.exportedCount >= 0 && data.exportedCount <= 100000 &&
+             data.favorite is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Owner-isolated user studio settings
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'notificationsEnabled',
+                         'defaultCaptionsEnabled', 'defaultFaceTrackingEnabled',
+                         'defaultCaptionStyle', 'totalClipsGenerated',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'notificationsEnabled',
+                         'defaultCaptionsEnabled', 'defaultFaceTrackingEnabled',
+                         'defaultCaptionStyle', 'defaultCaptionLanguage',
+                         'totalClipsGenerated', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserSettings(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Update studio defaults & notification preferences
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'notificationsEnabled',
+                           'defaultCaptionsEnabled', 'defaultFaceTrackingEnabled',
+                           'defaultCaptionStyle', 'defaultCaptionLanguage', 'updatedAt'
+                         ]) ||
+                         // Action 2: Increment generated clip counter
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['totalClipsGenerated', 'updatedAt']) &&
+                           incoming().totalClipsGenerated >= existing().totalClipsGenerated
+                         )
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Owner-isolated clip history subcollection
+      match /clips/{clipId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(clipId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(clipId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'hookSummary', 'sourceType', 'sourceLabel',
+                           'startTimeSec', 'endTimeSec', 'durationSec', 'aspectRatio',
+                           'viralScore', 'captionsEnabled', 'captionStyle', 'captionText',
+                           'faceTrackingEnabled', 'faceCenterX', 'faceCenterY', 'faceDetectedCount',
+                           'hashtags', 'exportedCount', 'favorite', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'openingHook', 'hookSummary', 'sourceType', 'sourceLabel',
+                           'sourceUrl', 'localFilePath', 'thumbnailUrl',
+                           'startTimeSec', 'endTimeSec', 'durationSec', 'aspectRatio',
+                           'viralScore', 'captionsEnabled', 'captionStyle', 'captionLanguage', 'captionText',
+                           'faceTrackingEnabled', 'faceCenterX', 'faceCenterY', 'faceDetectedCount',
+                           'hashtags', 'exportedCount', 'favorite', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidGeneratedClip(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(clipId) &&
+                         isValidGeneratedClip(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().sourceType == existing().sourceType &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action 1: Edit clip metadata, hook, captions, style, language, duration, or face tracking settings
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'openingHook', 'hookSummary', 'captionsEnabled', 'captionStyle',
+                             'captionLanguage', 'captionText', 'faceTrackingEnabled', 'faceCenterX', 'faceCenterY',
+                             'aspectRatio', 'startTimeSec', 'endTimeSec', 'durationSec',
+                             'hashtags', 'localFilePath', 'updatedAt'
+                           ]) ||
+                           // Action 2: Toggle favorite bookmark
+                           incoming().diff(existing()).affectedKeys().hasOnly(['favorite', 'updatedAt']) ||
+                           // Action 3: Record export / social share
+                           (
+                             incoming().diff(existing()).affectedKeys().hasOnly(['exportedCount', 'localFilePath', 'updatedAt']) &&
+                             incoming().exportedCount >= existing().exportedCount
+                           )
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(clipId);
+      }
+    }
+  }
+}

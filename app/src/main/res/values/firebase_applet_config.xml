@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-clippuls-023b597c-d1ac-4b97-9a1d-4d302f6bfe26</string>
+    <string name="recaptcha_site_key" translatable="false">6LdNnkUuAAAAAK_GW3eWqL5BUBKcD8qscWgzqwXO</string>
+</resources>
