@@ -88,6 +88,8 @@ import android.provider.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.BuildConfig
+import com.example.YouTubeCookieLoginActivity
+import com.example.media.ClipYtDlpEngine
 import com.example.updates.AppUpdateChecker
 import com.example.updates.AppUpdateInfo
 import kotlinx.coroutines.launch
@@ -586,11 +588,99 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                    var ytConnected by remember { mutableStateOf(ClipYtDlpEngine.hasCookies(context)) }
+                    var isUpdatingEngine by remember { mutableStateOf(false) }
+                    var engineStatus by remember { mutableStateOf(ClipYtDlpEngine.getLastUpdateStatus(context)) }
+                    var cacheBytes by remember { mutableStateOf(ClipYtDlpEngine.tempCacheSizeBytes(context)) }
+                    val ytLoginLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.StartActivityForResult()
+                    ) {
+                        ytConnected = ClipYtDlpEngine.hasCookies(context)
+                    }
+
                     Text(
-                        text = "ClipPulse v${BuildConfig.VERSION_NAME} • Smart Gemini multi-model fallback & auto-retry enabled.",
+                        text = "ClipPulse v${BuildConfig.VERSION_NAME} • Embedded yt-dlp + aria2c, YouTube Login cookies & Gemini multi-model fallback.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                ytLoginLauncher.launch(Intent(context, YouTubeCookieLoginActivity::class.java))
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (ytConnected) "YouTube Connected ✓" else "Sign in to YouTube")
+                        }
+                        if (ytConnected) {
+                            TextButton(
+                                onClick = {
+                                    ClipYtDlpEngine.clearCookies(context)
+                                    ytConnected = false
+                                    Toast.makeText(context, "YouTube cookies cleared", Toast.LENGTH_SHORT).show()
+                                }
+                            ) { Text("Clear", color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            if (isUpdatingEngine) return@OutlinedButton
+                            isUpdatingEngine = true
+                            engineStatus = "Updating yt-dlp engine…"
+                            updateScope.launch {
+                                val res = ClipYtDlpEngine.updateEngine(context)
+                                isUpdatingEngine = false
+                                res.fold(
+                                    onSuccess = {
+                                        engineStatus = it
+                                        Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+                                    },
+                                    onFailure = {
+                                        engineStatus = it.localizedMessage ?: "Engine update failed."
+                                    }
+                                )
+                            }
+                        },
+                        enabled = !isUpdatingEngine,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("settings_update_engine_button")
+                    ) {
+                        if (isUpdatingEngine) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Updating Link Engine…")
+                        } else {
+                            Icon(Icons.Filled.Refresh, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Update Link Engine (yt-dlp)")
+                        }
+                    }
+                    Text(
+                        text = engineStatus,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ElectricCyan
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val freed = ClipYtDlpEngine.cleanTempCache(context)
+                            cacheBytes = 0L
+                            val mb = freed / (1024.0 * 1024.0)
+                            Toast.makeText(
+                                context,
+                                String.format("Cleared %.1f MB of temp video cache", mb),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(String.format("Clear Temp Cache (%.1f MB)", cacheBytes / (1024.0 * 1024.0)))
+                    }
                     OutlinedButton(
                         onClick = {
                             if (isCheckingUpdate) return@OutlinedButton

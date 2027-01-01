@@ -18,8 +18,10 @@ import com.example.data.StudioRenderOptions
 import com.example.media.AudioTrackExtractor
 import com.example.media.AutoBestEditEngine
 import com.example.media.ClipExportManager
+import com.example.media.ClipYtDlpEngine
 import com.example.media.FaceTrackingAnalyzer
 import com.example.media.LinkMetadataFetcher
+import com.example.media.LinkVideoMetadata
 import com.example.media.LocalVideoAnalysis
 import com.example.notifications.ClipNotificationHelper
 import com.example.ui.GenerationStatus
@@ -460,55 +462,107 @@ object ClipGenerationCoordinator {
                 }
 
                 ensureActive()
-                val meta = linkFetcher.fetchMetadata(
-                    rawUrl = trimmedUrl,
-                    context = safeContext,
-                    onStatus = { statusText ->
-                        updateProgress(
-                            stepIndex = 1,
-                            stageLabel = "Extracting real video stream",
-                            detail = statusText,
-                            progress = 0.08f,
-                        )
-                    }
-                )
-
-                if (meta.candidateStreams.isEmpty()) {
-                    val engineSummary = meta.extractionNotes.take(4).joinToString(" | ")
-                    val tech = if (engineSummary.isNotBlank()) {
-                        "No playable stream for ${meta.sourceType.label} [$engineSummary]"
-                    } else {
-                        "No playable video stream resolved for ${meta.sourceType.label} (${meta.url.take(80)})"
-                    }
-                    failWithNotification(
-                        context = safeContext,
-                        notificationsAllowed = notificationsAllowed,
-                        stageLabel = "Extracting Video Stream",
-                        failedAtPercent = lastPercent,
-                        message = "Could not unlock a playable stream from this ${meta.sourceType.label} link (it may be DRM-protected, age-restricted, live-only, or region-locked). Tap Auto-Fix & Retry or pick the video file from your device.",
-                        technicalDetail = tech,
-                    )
-                    return@launch
-                }
-
-                ensureActive()
+                val sourceType = ClipSourceType.detectFromUrl(trimmedUrl)
                 val dlTarget = File(
                     safeContext.cacheDir,
                     "link_real_${UUID.randomUUID().toString().replace("-", "").take(10)}.mp4"
                 )
-                downloadedVideoFile = linkFetcher.downloadPlayableVideo(
-                    streams = meta.candidateStreams,
+
+                // Engine #1: Embedded yt-dlp + FFmpeg + aria2c (with optional private YouTube login cookies!)
+                updateProgress(
+                    stepIndex = 1,
+                    stageLabel = "Downloading HD video (yt-dlp)",
+                    detail = "Starting turbo link engine for ${sourceType.label}…",
+                    progress = 0.06f,
+                )
+                var ytDlpError: String? = null
+                val ytResult = ClipYtDlpEngine.downloadForClipping(
+                    context = safeContext,
+                    rawUrl = trimmedUrl,
                     targetFile = dlTarget,
-                    cacheDir = safeContext.cacheDir,
                     onProgress = { dlFrac, statusMsg ->
                         updateProgress(
                             stepIndex = 1,
-                            stageLabel = "Downloading real HD video",
+                            stageLabel = "Downloading HD video (yt-dlp)",
                             detail = statusMsg,
-                            progress = 0.10f + dlFrac.coerceIn(0f, 1f) * 0.14f, // 10% -> 24%
+                            progress = 0.06f + dlFrac.coerceIn(0f, 1f) * 0.18f, // 6% -> 24%
                         )
                     }
                 )
+
+                val meta: LinkVideoMetadata
+                if (ytResult.isSuccess) {
+                    val res = ytResult.getOrThrow()
+                    downloadedVideoFile = res.file
+                    autoFixes.add("Downloaded real HD MP4 via embedded yt-dlp")
+                    meta = LinkVideoMetadata(
+                        url = trimmedUrl,
+                        sourceType = sourceType,
+                        title = res.title?.takeIf { it.isNotBlank() } ?: "${sourceType.label} Video",
+                        author = res.author,
+                        description = null,
+                        durationSec = res.durationSec,
+                        thumbnailUrl = res.thumbnailUrl,
+                        thumbnailBitmap = res.thumbnailUrl?.let { linkFetcher.fetchBitmap(it) },
+                        directVideoUrl = null,
+                        candidateStreams = emptyList(),
+                        extractionNotes = listOf("Resolved directly with embedded yt-dlp"),
+                    )
+                } else {
+                    ytDlpError = ytResult.exceptionOrNull()?.message
+                    Log.w(TAG, "yt-dlp failed, falling back to legacy resolver: $ytDlpError")
+                    recordAutoFix("yt-dlp skipped — trying backup mirror resolvers", 1, 0.09f)
+
+                    meta = linkFetcher.fetchMetadata(
+                        rawUrl = trimmedUrl,
+                        context = safeContext,
+                        onStatus = { statusText ->
+                            updateProgress(
+                                stepIndex = 1,
+                                stageLabel = "Trying backup stream mirrors",
+                                detail = statusText,
+                                progress = 0.10f,
+                            )
+                        }
+                    )
+
+                    if (meta.candidateStreams.isEmpty()) {
+                        val combinedReason = listOfNotNull(
+                            ytDlpError?.takeIf { it.isNotBlank() },
+                            meta.extractionNotes.take(3).joinToString(" | ").takeIf { it.isNotBlank() }
+                        ).joinToString(" • ")
+                        val isBot = !ytDlpError.isNullOrBlank() && ClipYtDlpEngine.isBotCheckError(ytDlpError)
+                        val userMsg = when {
+                            isBot -> "YouTube asked for login verification on this network. Tap 'Sign in to YouTube' above the URL box (saves local cookies privately), or tap 'Update Link Engine' in Settings and retry."
+                            !ytDlpError.isNullOrBlank() -> "Link download failed: $ytDlpError. You can also try 'Sign in to YouTube' or 'Update Link Engine' in Settings."
+                            else -> "Could not unlock a playable stream from this ${meta.sourceType.label} link. Try signing in to YouTube or uploading the video file from your device."
+                        }
+                        failWithNotification(
+                            context = safeContext,
+                            notificationsAllowed = notificationsAllowed,
+                            stageLabel = "Extracting Video Stream",
+                            failedAtPercent = lastPercent,
+                            message = userMsg,
+                            technicalDetail = combinedReason.ifBlank { "No playable stream for ${meta.sourceType.label}" },
+                        )
+                        return@launch
+                    }
+
+                    ensureActive()
+                    downloadedVideoFile = linkFetcher.downloadPlayableVideo(
+                        streams = meta.candidateStreams,
+                        targetFile = dlTarget,
+                        cacheDir = safeContext.cacheDir,
+                        onProgress = { dlFrac, statusMsg ->
+                            updateProgress(
+                                stepIndex = 1,
+                                stageLabel = "Downloading real HD video",
+                                detail = statusMsg,
+                                progress = 0.12f + dlFrac.coerceIn(0f, 1f) * 0.12f, // 12% -> 24%
+                            )
+                        }
+                    )
+                }
 
                 val realVideo = downloadedVideoFile
                 if (realVideo == null || !realVideo.exists() || realVideo.length() < 16_000L) {
@@ -517,14 +571,11 @@ object ClipGenerationCoordinator {
                         notificationsAllowed = notificationsAllowed,
                         stageLabel = "Downloading Video Stream",
                         failedAtPercent = lastPercent,
-                        message = "The source platform blocked video stream download across all ${meta.candidateStreams.size} mirror(s). Tap Auto-Fix & Retry or upload the video from your device.",
-                        technicalDetail = "All ${meta.candidateStreams.size} candidate stream downloads failed for ${meta.sourceType.label}",
+                        message = ytDlpError?.takeIf { it.isNotBlank() }
+                            ?: "The source platform blocked video stream download across all mirrors. Tap 'Sign in to YouTube' or upload the video from your device.",
+                        technicalDetail = "Downloaded file missing/too small for ${meta.sourceType.label}",
                     )
                     return@launch
-                }
-
-                if (meta.candidateStreams.size > 1) {
-                    autoFixes.add("Extracted real playable MP4 stream (${meta.sourceType.label})")
                 }
 
                 ensureActive()

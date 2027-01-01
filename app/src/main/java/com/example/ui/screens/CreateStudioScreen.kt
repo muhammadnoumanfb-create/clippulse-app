@@ -1,9 +1,17 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import coil.compose.AsyncImage
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.ContentScale
+import com.example.YouTubeCookieLoginActivity
+import com.example.media.ClipLinkPreview
+import com.example.media.ClipYtDlpEngine
+import kotlinx.coroutines.launch
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -584,6 +592,18 @@ fun CreateStudioScreen(
                                 ClipSourceType.detectFromUrl(videoUrl)
                             } else null
 
+                            val uiScope = rememberCoroutineScope()
+                            var ytConnected by remember { mutableStateOf(ClipYtDlpEngine.hasCookies(context)) }
+                            var previewBusy by remember { mutableStateOf(false) }
+                            var linkPreview by remember(videoUrl) { mutableStateOf<ClipLinkPreview?>(null) }
+                            var previewError by remember(videoUrl) { mutableStateOf<String?>(null) }
+
+                            val ytLoginLauncher = rememberLauncherForActivityResult(
+                                contract = ActivityResultContracts.StartActivityForResult()
+                            ) {
+                                ytConnected = ClipYtDlpEngine.hasCookies(context)
+                            }
+
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -608,8 +628,124 @@ fun CreateStudioScreen(
                                 }
                             }
 
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        ytLoginLauncher.launch(Intent(context, YouTubeCookieLoginActivity::class.java))
+                                    },
+                                    enabled = !isRunning,
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = if (ytConnected) Icons.Filled.Verified else Icons.Filled.Link,
+                                        contentDescription = null,
+                                        tint = if (ytConnected) ElectricCyan else CoralPulse,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = if (ytConnected) "YouTube Connected" else "Sign in to YouTube",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        if (previewBusy || videoUrl.isBlank()) return@OutlinedButton
+                                        previewBusy = true
+                                        previewError = null
+                                        uiScope.launch {
+                                            val res = ClipYtDlpEngine.fetchPreview(context, videoUrl)
+                                            previewBusy = false
+                                            res.fold(
+                                                onSuccess = { linkPreview = it },
+                                                onFailure = { previewError = it.message ?: "Preview failed." }
+                                            )
+                                        }
+                                    },
+                                    enabled = !isRunning && !previewBusy && videoUrl.isNotBlank(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                ) {
+                                    if (previewBusy) {
+                                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Loading…", style = MaterialTheme.typography.labelMedium)
+                                    } else {
+                                        Icon(Icons.Filled.Search, null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Preview", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                            }
+
+                            previewError?.let { err ->
+                                Text(
+                                    text = err,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+
+                            linkPreview?.let { prev ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.45f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        if (!prev.thumbnailUrl.isNullOrBlank()) {
+                                            AsyncImage(
+                                                model = prev.thumbnailUrl,
+                                                contentDescription = prev.title,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .size(width = 88.dp, height = 52.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = prev.title,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            val metaLine = listOfNotNull(
+                                                prev.author,
+                                                prev.durationSec?.let { formatTimecode(it) },
+                                                prev.sourceLabel
+                                            ).joinToString(" • ")
+                                            if (metaLine.isNotBlank()) {
+                                                Text(
+                                                    text = metaLine,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = ElectricCyan,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                             Text(
-                                text = "Extracts real HD video & original audio from public links (no static image slideshows).",
+                                text = "Powered by embedded yt-dlp + aria2c (16× speed). Sign in to YouTube if a link hits a bot check or age gate.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = ElectricCyan.copy(alpha = 0.9f)
                             )

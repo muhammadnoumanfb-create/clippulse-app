@@ -66,6 +66,7 @@ import com.example.auth.authStateFlow
 import com.example.auth.signOutUser
 import com.example.data.ClipRepository
 import com.example.firebase.configureAppCheck
+import com.example.media.ClipYtDlpEngine
 import com.example.notifications.ClipNotificationHelper
 import com.example.updates.AppUpdateChecker
 import androidx.lifecycle.lifecycleScope
@@ -122,6 +123,7 @@ class MainActivity : ComponentActivity() {
         pendingSharedVideoUrl = extractSharedUrl(intent)
         lifecycleScope.launch(Dispatchers.IO) {
             AppUpdateChecker.maybeNotifyNewRelease(applicationContext)
+            ClipYtDlpEngine.silentAutoUpdateIfDue(applicationContext)
         }
 
         enableEdgeToEdge()

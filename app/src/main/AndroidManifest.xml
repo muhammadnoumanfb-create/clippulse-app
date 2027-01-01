@@ -23,6 +23,7 @@
 
     <application
         android:allowBackup="true"
+        android:extractNativeLibs="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -47,6 +48,11 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".YouTubeCookieLoginActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MyApplication" />
 
         <service
             android:name=".service.ClipGenerationService"
