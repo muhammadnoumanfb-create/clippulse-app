@@ -702,12 +702,12 @@ fun ClipPreviewScreen(
                 Spacer(Modifier.height(10.dp))
 
                 // Quick Playback Speed & Live HUD Controls Bar
-                Row(
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 360.dp),
+                        .widthIn(max = 420.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     listOf(0.75f to "0.75x", 1.0f to "1x", 1.25f to "1.25x", 1.5f to "1.5x").forEach { (spd, label) ->
                         FilterChip(
@@ -732,7 +732,14 @@ fun ClipPreviewScreen(
                                     modifier = Modifier.size(14.dp)
                                 )
                             },
-                            label = { Text("HUD", style = MaterialTheme.typography.labelSmall) },
+                            label = {
+                                Text(
+                                    "HUD",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = CoralPulse.copy(alpha = 0.2f),
                                 selectedLabelColor = CoralPulse

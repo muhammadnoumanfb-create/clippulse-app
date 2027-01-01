@@ -507,8 +507,14 @@ class ClipExportManager(
                 )
             }
 
-        // PASS 1: Requested HD Quality (720p HD or 1080p Full HD) + Hardware GPU Surface Pipeline
-        // (When Low-End Safe Mode is ON, uses crisp 720p HD @ 24fps + lightweight single-pass GPU shader)
+        // PASS 1: Requested HD Quality (720p HD or 1080p Full HD) + Smart Mali-safe GPU Shader Selection
+        // Uses ultra-fast 1-sample shader when Low-End Safe Mode is ON OR when no blur/filter/vignette/progress bar is needed!
+        val canUseFastSimpleShader = renderOptions.lowEndDeviceMode || (
+            renderOptions.framingLayout == com.example.data.FramingLayoutMode.FACE_CROP &&
+                renderOptions.filterPreset == VideoFilterPreset.ORIGINAL &&
+                !renderOptions.cinematicVignette &&
+                !renderOptions.showProgressBar
+            )
         var hwResult = hardwareTranscoder.transcodeVideoOnly(
             rawSourceFile = rawSourceFile,
             tempVideoOutFile = tempVideoOnly,
@@ -519,7 +525,7 @@ class ClipExportManager(
             renderOptions = renderOptions,
             trimLeadInUs = trimLeadInUs,
             preferSoftwareCodecs = false,
-            useLightweightShader = renderOptions.lowEndDeviceMode,
+            useLightweightShader = canUseFastSimpleShader,
             sourceContext = if (sourceUri != null) context else null,
             sourceUri = sourceUri,
             seekStartUs = directSeekUs,

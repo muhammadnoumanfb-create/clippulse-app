@@ -121,9 +121,9 @@ enum class ExportQualityOption(
         label = "1080p Full HD",
         shortLabel = "1080p FHD",
         subtitle = "Ultra-sharp Full HD • Best for modern phones",
-        bitrate24Fps = 8_500_000,
-        bitrate30Fps = 10_500_000,
-        bitrate60Fps = 13_000_000,
+        bitrate24Fps = 7_000_000,
+        bitrate30Fps = 8_500_000,
+        bitrate60Fps = 10_500_000,
     );
 
     fun resolveDimensions(aspectRatio: AspectRatioOption): Pair<Int, Int> = when (this) {

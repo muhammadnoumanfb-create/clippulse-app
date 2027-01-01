@@ -201,11 +201,14 @@ fun CreateStudioScreen(
     var defaultsApplied by rememberSaveable { mutableStateOf(false) }
     var askedNotifOnce by rememberSaveable { mutableStateOf(false) }
 
+    val studioScrollState = rememberScrollState()
+
     LaunchedEffect(sharedVideoUrl) {
         val incoming = sharedVideoUrl?.trim()
         if (!incoming.isNullOrBlank()) {
             sourceModeIndex = 1
             videoUrl = incoming
+            studioScrollState.animateScrollTo(0)
             onSharedUrlConsumed()
         }
     }
@@ -322,7 +325,7 @@ fun CreateStudioScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 640.dp)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(studioScrollState)
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
@@ -1183,7 +1186,7 @@ fun CreateStudioScreen(
                                     selected = option == selectedAspect,
                                     onClick = { selectedAspectWire = option.wireValue },
                                     enabled = !isRunning,
-                                    label = { Text("${option.wireValue} ${option.label}") },
+                                    label = { Text(option.label) },
                                     modifier = Modifier.testTag("aspect_chip_${option.name}")
                                 )
                             }

@@ -546,12 +546,15 @@ private fun HistoryClipCard(
                             ViralAmber
                         )
                     }
-                    Text(
-                        text = "${formatTimecode(clip.startTimeSec)}–${formatTimecode(clip.endTimeSec)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "${formatTimecode(clip.startTimeSec)}–${formatTimecode(clip.endTimeSec)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                )
 
                 Spacer(Modifier.height(10.dp))
                 Row(
