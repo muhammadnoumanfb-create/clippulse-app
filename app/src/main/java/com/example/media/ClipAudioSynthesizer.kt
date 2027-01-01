@@ -336,6 +336,9 @@ class ClipAudioSynthesizer(private val context: Context) {
             CaptionLanguage.UR -> Locale("ur", "PK")
             CaptionLanguage.HI -> Locale("hi", "IN")
             CaptionLanguage.AR -> Locale("ar", "SA")
+            CaptionLanguage.FA -> Locale("fa", "IR")
+            CaptionLanguage.PA -> Locale("pa", "PK")
+            CaptionLanguage.BN -> Locale("bn", "BD")
             CaptionLanguage.FR -> Locale.FRENCH
             CaptionLanguage.DE -> Locale.GERMAN
             CaptionLanguage.PT -> Locale("pt", "BR")
