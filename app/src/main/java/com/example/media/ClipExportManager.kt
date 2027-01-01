@@ -1537,6 +1537,55 @@ class ClipExportManager(
             else -> Unit
         }
 
+        val isRtlText = displayText.any { ch ->
+            ch in '\u0590'..'\u08FF' || ch in '\uFB1D'..'\uFDFF' || ch in '\uFE70'..'\uFEFF'
+        }
+
+        // Preserve proper RTL connected shaping & right-to-left word order for Urdu, Arabic, Persian & Hebrew
+        if (isRtlText && (
+                style == CaptionStyle.CAPCUT_BOUNCE ||
+                    style == CaptionStyle.CAPCUT_GREEN_POP ||
+                    style == CaptionStyle.CAPCUT_RED_HIGHLIGHT ||
+                    style == CaptionStyle.CAPCUT_BLUE_BOX ||
+                    style == CaptionStyle.KARAOKE_HIGHLIGHT ||
+                    style == CaptionStyle.CAPCUT_GLOW_WAVE
+                )
+        ) {
+            val strokePaint = Paint(textPaint).apply {
+                this.style = Paint.Style.STROKE
+                strokeWidth = 9f * sizeScale
+                strokeJoin = Paint.Join.ROUND
+                color = Color.BLACK
+                clearShadowLayer()
+            }
+            val rtlFillPaint = Paint(textPaint).apply {
+                color = when (style) {
+                    CaptionStyle.CAPCUT_BOUNCE, CaptionStyle.KARAOKE_HIGHLIGHT -> Color.parseColor("#FFE600")
+                    CaptionStyle.CAPCUT_GREEN_POP -> Color.parseColor("#2BFF88")
+                    CaptionStyle.CAPCUT_GLOW_WAVE -> Color.parseColor("#E8FFFF")
+                    else -> Color.WHITE
+                }
+            }
+            if (style == CaptionStyle.CAPCUT_RED_HIGHLIGHT ||
+                style == CaptionStyle.CAPCUT_BLUE_BOX ||
+                style == CaptionStyle.CAPCUT_GLOW_WAVE
+            ) {
+                val bgColor = when (style) {
+                    CaptionStyle.CAPCUT_RED_HIGHLIGHT -> Color.argb(225, 255, 45, 85)
+                    CaptionStyle.CAPCUT_BLUE_BOX -> Color.argb(225, 30, 107, 255)
+                    else -> Color.argb(145, 8, 12, 20)
+                }
+                val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor }
+                canvas.drawRoundRect(RectF(28f, boxTop, width - 28f, boxBottom), 18f, 18f, bgPaint)
+            }
+            lines.forEachIndexed { idx, line ->
+                val y = startY + idx * lineHeight
+                canvas.drawText(line, width / 2f, y, strokePaint)
+                canvas.drawText(line, width / 2f, y, rtlFillPaint)
+            }
+            return
+        }
+
         // CapCut Classic Bounce (Bold white stroke + popping yellow active word)
         // & CapCut Green Pop (Bold white stroke + electric neon-green active word)
         if (style == CaptionStyle.CAPCUT_BOUNCE || style == CaptionStyle.CAPCUT_GREEN_POP) {
@@ -1644,8 +1693,13 @@ class ClipExportManager(
                     val wWidth = normalLeftPaint.measureText(w)
                     if (runningWordIdx == activeWordGlobalIdx) {
                         canvas.drawRoundRect(
-                            RectF(cursorX - 8f, baselineY - 33f, cursorX + wWidth + 8f, baselineY + 11f),
-                            12f, 12f, highlightBg
+                            RectF(
+                                cursorX - 8f * sizeScale,
+                                baselineY - 33f * sizeScale,
+                                cursorX + wWidth + 8f * sizeScale,
+                                baselineY + 11f * sizeScale
+                            ),
+                            12f * sizeScale, 12f * sizeScale, highlightBg
                         )
                         canvas.drawText(w, cursorX, baselineY, activeLeftPaint)
                     } else {

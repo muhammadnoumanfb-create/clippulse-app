@@ -43,6 +43,9 @@ enum class CaptionLanguage(
     UR("UR", "اردو", "Urdu", isRtl = true),
     HI("HI", "हिन्दी", "Hindi"),
     AR("AR", "العربية", "Arabic", isRtl = true),
+    FA("FA", "فارسی", "Persian", isRtl = true),
+    PA("PA", "پنجابی", "Punjabi", isRtl = true),
+    BN("BN", "বাংলা", "Bengali"),
     FR("FR", "Français", "French"),
     DE("DE", "Deutsch", "German"),
     PT("PT", "Português", "Portuguese"),
@@ -698,14 +701,24 @@ fun parseCaptionCues(captionText: String, totalDurationSec: Long): List<CaptionC
     val lines = captionText.lines().map { it.trim() }.filter { it.isNotBlank() }
     if (lines.isEmpty()) return emptyList()
 
-    val timeRegex = Regex("^(\\d{1,2}):(\\d{2})\\s+(.*)$")
-    val parsed = lines.mapIndexed { index, line ->
+    // Supports: "00:01 text", "0:01.5 text", "[00:01,500] text", "00:01: text", "00:01 - text", "00:01:05 text"
+    val timeRegex = Regex("^\\[?(?:(\\d{1,2}):)?(\\d{1,2}):(\\d{2})(?:[.,](\\d{1,3}))?\\]?\\s*[-–:|]?\\s*(.+)$")
+    val parsed = lines.mapIndexedNotNull { index, line ->
         val match = timeRegex.matchEntire(line)
         if (match != null) {
-            val mins = match.groupValues[1].toIntOrNull() ?: 0
-            val secs = match.groupValues[2].toIntOrNull() ?: 0
-            val text = match.groupValues[3].trim()
-            CaptionCue(startSec = (mins * 60 + secs).toFloat(), text = text)
+            val hrs = match.groupValues[1].toIntOrNull() ?: 0
+            val mins = match.groupValues[2].toIntOrNull() ?: 0
+            val secs = match.groupValues[3].toIntOrNull() ?: 0
+            val fracRaw = match.groupValues[4]
+            val frac = when (fracRaw.length) {
+                0 -> 0f
+                1 -> (fracRaw.toFloatOrNull() ?: 0f) / 10f
+                2 -> (fracRaw.toFloatOrNull() ?: 0f) / 100f
+                else -> (fracRaw.take(3).toFloatOrNull() ?: 0f) / 1000f
+            }
+            val text = match.groupValues[5].trim()
+            if (text.isEmpty()) null
+            else CaptionCue(startSec = (hrs * 3600 + mins * 60 + secs).toFloat() + frac, text = text)
         } else {
             val spacing = (totalDurationSec.coerceAtLeast(3L).toFloat()) / lines.size.coerceAtLeast(1)
             CaptionCue(startSec = index * spacing, text = line)

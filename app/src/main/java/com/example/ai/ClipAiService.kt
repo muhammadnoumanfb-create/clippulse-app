@@ -135,9 +135,9 @@ class ClipAiService(
         }
 
         val languageInstruction = if (captionLanguage == CaptionLanguage.AUTO) {
-            "Caption language: AUTO-DETECT — transcribe the EXACT spoken language heard in the audio (or the source language if no audio is attached) in its native script."
+            "Caption language: AUTO-DETECT — transcribe the EXACT spoken language heard in the audio (or the source language if no audio is attached) in its authentic native script (Urdu in اردو script, Arabic in العربية, Hindi in देवनागरी, etc. — never transliterate into Roman/English letters unless spoken in English)."
         } else {
-            "Caption language: ${captionLanguage.englishName} (${captionLanguage.nativeLabel}) — write ALL captionLines and openingHook strictly in ${captionLanguage.englishName} using native script. When audio is attached, faithfully translate the exact spoken words line-by-line keeping exact spoken timing."
+            "Caption language: ${captionLanguage.englishName} (${captionLanguage.nativeLabel}) — write ALL captionLines and openingHook strictly in ${captionLanguage.englishName} using native script. When audio is attached, faithfully match/translate the exact spoken words phrase-by-phrase keeping exact spoken timing."
         }
 
         val countInstruction = if (autoMaxMode) {
@@ -151,7 +151,7 @@ class ClipAiService(
             val audioInstruction = if (activeAudio != null) {
                 "AUDIO TRACK ATTACHED (${activeAudio.coveredDurationSec}s of real speech audio starting from 00:00): " +
                     "LISTEN CAREFULLY to the spoken audio. Select clip startTimeSec and endTimeSec specifically from the best spoken HOOK moments within 0s..${activeAudio.coveredDurationSec}s, " +
-                    "and transcribe EVERY spoken word inside each selected clip segment VERBATIM into 5 to 12 rapid-fire timed captionLines (3-6 words per line, e.g. '00:00 ...', '00:02 ...', '00:04 ...') matching exact speech timing!"
+                    "and transcribe EVERY spoken word inside each selected clip segment STRICTLY VERBATIM (do NOT paraphrase, summarize, or invent words) into rapid-fire timed captionLines (3-5 words per chunk) with EXACT speech-onset timestamps relative to clip start (e.g. '00:00.0 ...', '00:01.6 ...', '00:03.2 ...')!"
             } else {
                 "No raw audio stream attached for this request. Analyze the title, description, and visuals to select distinct high-retention timestamp windows across 0..${safeDuration}s and craft 5 to 8 crisp timed spoken-style captionLines starting at 00:00."
             }
